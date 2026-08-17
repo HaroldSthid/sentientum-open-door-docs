@@ -1,0 +1,657 @@
+<title>Video Generation Pipeline</title>
+<style>
+  :root {
+    --bg: #f4f3f0;
+    --surface: #ffffff;
+    --surface-2: #eceae4;
+    --ink: #171512;
+    --muted: #6b675f;
+    --faint: #9d998e;
+    --border: #ddd9d0;
+    --accent: #a8341f;
+    --accent-soft: #f3e2dd;
+    --ok: #2f6f4e;
+    --ok-soft: #e2eee6;
+    --blocked: #a8341f;
+    --blocked-soft: #f3e2dd;
+    --paused: #8a6d1f;
+    --paused-soft: #f1e9d6;
+    --mono: ui-monospace, "SF Mono", "Cascadia Code", Consolas, "Roboto Mono", monospace;
+    --sans: -apple-system, "Segoe UI", "Inter", system-ui, sans-serif;
+  }
+  :root:not([data-theme="light"]) {
+    @media (prefers-color-scheme: dark) {
+      --bg: #131210;
+      --surface: #1b1917;
+      --surface-2: #221f1c;
+      --ink: #eeece6;
+      --muted: #a39d90;
+      --faint: #6f6a60;
+      --border: #322e28;
+      --accent: #e0714f;
+      --accent-soft: #3a2620;
+      --ok: #6fbd91;
+      --ok-soft: #1c2c22;
+      --blocked: #e0714f;
+      --blocked-soft: #3a2620;
+      --paused: #d8b45c;
+      --paused-soft: #332a17;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #131210;
+    --surface: #1b1917;
+    --surface-2: #221f1c;
+    --ink: #eeece6;
+    --muted: #a39d90;
+    --faint: #6f6a60;
+    --border: #322e28;
+    --accent: #e0714f;
+    --accent-soft: #3a2620;
+    --ok: #6fbd91;
+    --ok-soft: #1c2c22;
+    --blocked: #e0714f;
+    --blocked-soft: #3a2620;
+    --paused: #d8b45c;
+    --paused-soft: #332a17;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    line-height: 1.55;
+    padding: 0;
+    margin: 0;
+  }
+  main {
+    max-width: 1040px;
+    margin: 0 auto;
+    padding: 56px 28px 96px;
+  }
+  header.page {
+    margin-bottom: 40px;
+  }
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--accent);
+    font-weight: 600;
+  }
+  h1 {
+    font-size: 34px;
+    letter-spacing: -0.01em;
+    margin: 10px 0 12px;
+    text-wrap: balance;
+  }
+  .lede {
+    font-size: 16px;
+    color: var(--muted);
+    max-width: 640px;
+  }
+  section {
+    margin-top: 56px;
+  }
+  h2 {
+    font-size: 13px;
+    font-family: var(--mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--faint);
+    margin: 0 0 20px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  h3.sub {
+    font-size: 17px;
+    margin: 28px 0 10px;
+  }
+  p { margin: 0 0 12px; }
+
+  figure { margin: 0; }
+  .diagram-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    overflow-x: auto;
+  }
+  svg { display: block; width: 100%; height: auto; min-width: 720px; }
+  figcaption {
+    font-size: 13px;
+    color: var(--muted);
+    margin-top: 12px;
+    max-width: 720px;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+  th {
+    text-align: left;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--faint);
+    font-weight: 600;
+    padding: 0 14px 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  td {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  tr:last-child td { border-bottom: none; }
+  td.role { color: var(--muted); font-size: 13.5px; }
+  code {
+    font-family: var(--mono);
+    font-size: 0.9em;
+    background: var(--surface-2);
+    padding: 1px 6px;
+    border-radius: 4px;
+  }
+
+  .pill {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .pill.ok { background: var(--ok-soft); color: var(--ok); }
+  .pill.blocked { background: var(--blocked-soft); color: var(--blocked); }
+  .pill.paused { background: var(--paused-soft); color: var(--paused); }
+
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 14px;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 18px;
+  }
+  .card h4 {
+    margin: 0 0 6px;
+    font-size: 14.5px;
+  }
+  .card p { font-size: 13px; color: var(--muted); margin: 0; }
+  .card .paths {
+    margin-top: 10px;
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  ol.log { list-style: none; margin: 0; padding: 0; counter-reset: item; }
+  ol.log li {
+    padding: 16px 0 16px 44px;
+    border-bottom: 1px solid var(--border);
+    position: relative;
+    counter-increment: item;
+  }
+  ol.log li:last-child { border-bottom: none; }
+  ol.log li::before {
+    content: counter(item);
+    position: absolute;
+    left: 0;
+    top: 16px;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--surface-2);
+    color: var(--faint);
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  ol.log h4 {
+    margin: 0 0 6px;
+    font-size: 15px;
+  }
+  ol.log p {
+    font-size: 13.5px;
+    color: var(--muted);
+    margin: 0;
+  }
+
+  ul.open-items { list-style: none; margin: 0; padding: 0; }
+  ul.open-items li {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 14px;
+  }
+  ul.open-items li:last-child { border-bottom: none; }
+  .tag {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 2px 7px;
+    border-radius: 4px;
+    margin-right: 10px;
+  }
+  .tag.open { background: var(--ok-soft); color: var(--ok); }
+  .tag.paused { background: var(--paused-soft); color: var(--paused); }
+
+  footer {
+    margin-top: 64px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--faint);
+  }
+
+  @media (max-width: 640px) {
+    main { padding: 36px 18px 64px; }
+    h1 { font-size: 27px; }
+  }
+</style>
+
+<main>
+  <header class="page">
+    <div class="eyebrow">sentientum · hive-content-draft-pilot</div>
+    <h1>Pipeline de generación de video</h1>
+    <p class="lede">
+      Tres caminos independientes para generar video, un post-proceso propio para el texto,
+      una interfaz real conectada, y — desde el 16/08/2026 — un panel interactivo dentro de
+      Hive mismo (A2UI), con dos cards en producción y cuatro hacks concretos para sortear
+      límites reales de la plataforma sin tocar su código fuente.
+    </p>
+  </header>
+
+  <section>
+    <h2>Arquitectura</h2>
+    <figure>
+      <div class="diagram-wrap">
+        <svg viewBox="0 0 980 660" role="img" aria-label="Diagrama de arquitectura: la app Veo Cameos llama al backend de Sentientum, que rutea entre tres caminos de generación de video — nativo Hive, bypass directo a Gemini, y bypass directo a OpenRouter — y aplica un overlay de texto propio antes de devolver el resultado.">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" fill="currentColor" />
+            </marker>
+            <marker id="arrowAccent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" fill="var(--accent)" />
+            </marker>
+          </defs>
+
+          <!-- Entry point: UI -->
+          <text x="30" y="26" font-size="11" letter-spacing="1" fill="currentColor" opacity="0.55" font-family="var(--mono)">INTERFAZ — "VEO CAMEOS" (localhost:5173)</text>
+          <rect x="30" y="36" width="920" height="58" rx="8" fill="none" stroke="currentColor" stroke-opacity="0.35"/>
+          <text x="50" y="60" font-size="13" fill="currentColor">BottomPromptBar.tsx — prompt, imagen de referencia, headline, switch de motor</text>
+          <text x="50" y="78" font-size="11" fill="currentColor" opacity="0.6">geminiService.ts → fetch a nuestro backend (ya no llama al SDK de Gemini directo desde el navegador)</text>
+
+          <line x1="490" y1="94" x2="490" y2="128" stroke="currentColor" marker-end="url(#arrow)"/>
+          <text x="504" y="116" font-size="11" fill="currentColor" opacity="0.7">POST /api/video/generate</text>
+
+          <!-- Backend router -->
+          <rect x="30" y="130" width="920" height="46" rx="8" fill="var(--accent-soft)" stroke="var(--accent)" stroke-opacity="0.5"/>
+          <text x="490" y="158" font-size="13" text-anchor="middle" fill="var(--ink)" font-family="var(--mono)">backend/app/api/video.py — rutea por el campo "provider" del request</text>
+
+          <!-- Three lanes -->
+          <line x1="180" y1="176" x2="180" y2="206" stroke="currentColor" opacity="0.5" marker-end="url(#arrow)"/>
+          <line x1="490" y1="176" x2="490" y2="206" stroke="currentColor" opacity="0.5" marker-end="url(#arrow)"/>
+          <line x1="800" y1="176" x2="800" y2="206" stroke="currentColor" opacity="0.5" marker-end="url(#arrow)"/>
+
+          <text x="180" y="200" font-size="10.5" text-anchor="middle" fill="currentColor" opacity="0.5" font-family="var(--mono)">probado por chat, no en el switch</text>
+          <text x="490" y="200" font-size="10.5" text-anchor="middle" fill="var(--accent)" font-family="var(--mono)">provider=gemini (default)</text>
+          <text x="800" y="200" font-size="10.5" text-anchor="middle" fill="var(--accent)" font-family="var(--mono)">provider=openrouter</text>
+
+          <!-- Lane A: Hive native -->
+          <rect x="40" y="208" width="280" height="150" rx="8" fill="none" stroke="currentColor" stroke-opacity="0.35" stroke-dasharray="4,3"/>
+          <text x="180" y="228" font-size="11" text-anchor="middle" fill="currentColor" opacity="0.6" font-family="var(--mono)">NATIVO HIVE</text>
+
+          <rect x="60" y="238" width="240" height="40" rx="6" fill="var(--surface)" stroke="currentColor" stroke-opacity="0.5"/>
+          <text x="180" y="262" font-size="10.5" text-anchor="middle" fill="var(--ink)" font-family="var(--mono)">hive_specialist_video_client.py</text>
+
+          <rect x="60" y="288" width="240" height="52" rx="6" fill="var(--surface)" stroke="currentColor" stroke-opacity="0.5"/>
+          <text x="180" y="308" font-size="10" text-anchor="middle" fill="var(--ink)" font-family="var(--mono)">veo_video_specialist</text>
+          <text x="180" y="322" font-size="9" text-anchor="middle" fill="currentColor" opacity="0.6">MCP veo (Porkbutts) → Veo 3.1</text>
+
+          <text x="180" y="352" font-size="9.5" text-anchor="middle" fill="currentColor" opacity="0.55">texto ✓ · imagen ✗ (falla / MCP se desconecta)</text>
+
+          <!-- Lane B: Gemini direct -->
+          <rect x="350" y="208" width="280" height="150" rx="8" fill="var(--accent-soft)" stroke="var(--accent)" stroke-opacity="0.4"/>
+          <text x="490" y="228" font-size="11" text-anchor="middle" fill="var(--accent)" font-family="var(--mono)" font-weight="700">BYPASS · GEMINI DIRECTO</text>
+
+          <rect x="370" y="238" width="240" height="40" rx="6" fill="var(--surface)" stroke="var(--accent)"/>
+          <text x="490" y="262" font-size="10.5" text-anchor="middle" fill="var(--ink)" font-family="var(--mono)">gemini_video_client.py</text>
+
+          <rect x="370" y="288" width="240" height="52" rx="6" fill="var(--surface)" stroke="var(--accent)"/>
+          <text x="490" y="308" font-size="10" text-anchor="middle" fill="var(--ink)" font-family="var(--mono)">predictLongRunning REST</text>
+          <text x="490" y="322" font-size="9" text-anchor="middle" fill="currentColor" opacity="0.6">Veo 3.1 · sin pasar por Hive</text>
+
+          <text x="490" y="352" font-size="9.5" text-anchor="middle" fill="var(--ok)">texto ✓ · frames ✓ · referencias ✓</text>
+
+          <!-- Lane C: OpenRouter direct -->
+          <rect x="660" y="208" width="280" height="150" rx="8" fill="var(--accent-soft)" stroke="var(--accent)" stroke-opacity="0.4"/>
+          <text x="800" y="228" font-size="11" text-anchor="middle" fill="var(--accent)" font-family="var(--mono)" font-weight="700">BYPASS · OPENROUTER</text>
+
+          <rect x="680" y="238" width="240" height="40" rx="6" fill="var(--surface)" stroke="var(--accent)"/>
+          <text x="800" y="262" font-size="10.5" text-anchor="middle" fill="var(--ink)" font-family="var(--mono)">openrouter_video_client.py</text>
+
+          <rect x="680" y="288" width="240" height="52" rx="6" fill="var(--surface)" stroke="var(--accent)"/>
+          <text x="800" y="308" font-size="10" text-anchor="middle" fill="var(--ink)" font-family="var(--mono)">/api/v1/videos</text>
+          <text x="800" y="322" font-size="9" text-anchor="middle" fill="currentColor" opacity="0.6">alibaba/wan-2.7 · fallback de cuota</text>
+
+          <text x="800" y="352" font-size="9.5" text-anchor="middle" fill="var(--ok)">texto ✓ · frames ✓ · referencias ✓</text>
+
+          <!-- Convergence to overlay -->
+          <line x1="180" y1="358" x2="490" y2="392" stroke="currentColor" opacity="0.35" stroke-dasharray="3,3"/>
+          <line x1="490" y1="358" x2="490" y2="392" stroke="var(--accent)" marker-end="url(#arrowAccent)"/>
+          <line x1="800" y1="358" x2="490" y2="392" stroke="var(--accent)" marker-end="url(#arrowAccent)"/>
+
+          <rect x="330" y="394" width="320" height="56" rx="8" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.5"/>
+          <text x="490" y="416" font-size="12" text-anchor="middle" fill="var(--ink)" font-family="var(--mono)" font-weight="700">video_text_overlay.py</text>
+          <text x="490" y="434" font-size="10" text-anchor="middle" fill="currentColor" opacity="0.65">ffmpeg drawtext — headline quemado, si vino en el request</text>
+
+          <line x1="490" y1="450" x2="490" y2="480" stroke="currentColor" marker-end="url(#arrow)"/>
+          <text x="504" y="470" font-size="10.5" fill="currentColor" opacity="0.6">video/mp4</text>
+
+          <rect x="330" y="482" width="320" height="40" rx="8" fill="none" stroke="currentColor" stroke-opacity="0.4"/>
+          <text x="490" y="506" font-size="11" text-anchor="middle" fill="currentColor" font-family="var(--mono)">Response al navegador → Blob → feed</text>
+
+          <!-- Exploratory box -->
+          <rect x="40" y="546" width="900" height="90" rx="8" fill="none" stroke="var(--paused)" stroke-opacity="0.5" stroke-dasharray="4,3"/>
+          <text x="60" y="568" font-size="11" fill="var(--paused)" font-family="var(--mono)" font-weight="700">EXPLORATORIO — MCP openrouter-video en Hive</text>
+          <text x="60" y="588" font-size="10.5" fill="currentColor" opacity="0.7">stabgan/openrouter-mcp-multimodal conectado y probado: el job real se completa del lado de OpenRouter,</text>
+          <text x="60" y="604" font-size="10.5" fill="currentColor" opacity="0.7">pero el agente de Hive agota iteraciones antes de confirmarlo — hay que rescatar el resultado a mano.</text>
+          <text x="60" y="622" font-size="10" fill="currentColor" opacity="0.5">No reemplaza al bypass directo (Lane C) como camino de producción todavía.</text>
+        </svg>
+        <figcaption>
+          La UI habla siempre con nuestro backend, nunca directo con un proveedor. El backend rutea por
+          <code>provider</code> a uno de los dos bypasses (Gemini u OpenRouter, ambos cubren las 3 modalidades);
+          el camino nativo de Hive quedó validado por chat pero fuera del switch, porque no soporta imagen de
+          referencia. El overlay de texto es un post-proceso propio, independiente de qué camino generó el video.
+        </figcaption>
+      </div>
+    </figure>
+  </section>
+
+  <section>
+    <h2>Casos de uso cubiertos</h2>
+    <div class="cards">
+      <div class="card">
+        <h4>Texto a video</h4>
+        <p>Descripción en texto, sin imágenes de entrada.</p>
+        <div class="paths">
+          <span class="pill ok">Hive nativo</span>
+          <span class="pill ok">Gemini directo</span>
+          <span class="pill ok">OpenRouter</span>
+        </div>
+      </div>
+      <div class="card">
+        <h4>Frames-to-video</h4>
+        <p>Una imagen como primer frame del video.</p>
+        <div class="paths">
+          <span class="pill blocked">Hive nativo</span>
+          <span class="pill ok">Gemini directo</span>
+          <span class="pill ok">OpenRouter</span>
+        </div>
+      </div>
+      <div class="card">
+        <h4>References-to-video</h4>
+        <p>Hasta 3 imágenes de referencia para estilo/personaje consistente.</p>
+        <div class="paths">
+          <span class="pill blocked">Hive nativo</span>
+          <span class="pill ok">Gemini directo</span>
+          <span class="pill ok">OpenRouter</span>
+        </div>
+      </div>
+      <div class="card">
+        <h4>Headline quemado</h4>
+        <p>Título/hook compuesto sobre el video ya generado — nunca escrito por la IA.</p>
+        <div class="paths">
+          <span class="pill ok">video_text_overlay.py</span>
+        </div>
+      </div>
+      <div class="card">
+        <h4>Selección de motor desde la UI</h4>
+        <p>Switch Veo / OpenRouter en la barra de prompt, para comparar costo y calidad.</p>
+        <div class="paths">
+          <span class="pill ok">Conectado</span>
+        </div>
+      </div>
+      <div class="card">
+        <h4>Fallback ante cuota agotada</h4>
+        <p>Cuando se agota la cuota de Veo (pasó en vivo esta sesión), OpenRouter/Wan 2.7 cubre el mismo caso de uso.</p>
+        <div class="paths">
+          <span class="pill ok">Verificado en vivo</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Componentes</h2>
+    <table>
+      <thead>
+        <tr><th>Módulo</th><th>Rol</th><th>Estado</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>hive_specialist_video_client.py</code></td>
+          <td class="role">Agente <code>veo_video_specialist</code> bindeado por <code>agentId</code> fijo (nunca coordinador). Filename determinístico + chequeo en disco en vez de parsear la respuesta — un 504 no siempre trae texto para parsear.</td>
+          <td><span class="pill ok">Texto: estable</span></td>
+        </tr>
+        <tr>
+          <td><code>gemini_video_client.py</code></td>
+          <td class="role"><code>predictLongRunning</code> directo. Cubre frames/references-to-video, lo único que el MCP community no soporta de forma confiable.</td>
+          <td><span class="pill ok">Estable</span></td>
+        </tr>
+        <tr>
+          <td><code>openrouter_video_client.py</code></td>
+          <td class="role">Fallback de cuota. Default <code>alibaba/wan-2.7</code> — <code>bytedance/seedance-2.0-mini</code> (más barato) nunca completó en dos intentos con timeouts largos.</td>
+          <td><span class="pill ok">Estable</span></td>
+        </tr>
+        <tr>
+          <td><code>video_text_overlay.py</code></td>
+          <td class="role">ffmpeg <code>drawtext</code> + <code>drawbox</code>, wrap por ancho real de píxel (no caracteres fijos). Arial Bold + banda crema, elegido comparando variantes reales.</td>
+          <td><span class="pill ok">Estable</span></td>
+        </tr>
+        <tr>
+          <td><code>backend/app/api/video.py</code></td>
+          <td class="role"><code>POST /api/video/generate</code>, bajo <code>/api/*</code> (con CORS, a diferencia de <code>internal_hive_bp</code>) porque el navegador le pega directo desde otro origen.</td>
+          <td><span class="pill ok">Estable</span></td>
+        </tr>
+        <tr>
+          <td>App "Veo Cameos"</td>
+          <td class="role">Export de Google AI Studio, ahora corriendo standalone (faltaba <code>vite.config.ts</code> y <code>framer-motion</code>). <code>geminiService.ts</code> le pega al backend en vez del SDK.</td>
+          <td><span class="pill ok">Conectada</span></td>
+        </tr>
+        <tr>
+          <td>MCP <code>openrouter-video</code> en Hive</td>
+          <td class="role">stabgan/openrouter-mcp-multimodal. El job real se completa, pero el agente agota iteraciones antes de confirmarlo — hay que rescatar el resultado por fuera de Hive.</td>
+          <td><span class="pill paused">Exploratorio</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>Hallazgos y bugs resueltos</h2>
+    <ol class="log">
+      <li>
+        <h4>Gemini: campo de imagen equivocado</h4>
+        <p><code>predictLongRunning</code> espera <code>bytesBase64Encoded</code>, no <code>inlineData</code> como <code>generateContent</code>. La misma imagen que el MCP rechazaba dos veces generó bien al corregir el campo — no era la imagen, era el nombre del campo JSON.</p>
+      </li>
+      <li>
+        <h4>OpenRouter: "unsigned_urls" igual necesita auth</h4>
+        <p>La descarga final fallaba con 401 — el nombre del campo sugiere que no hace falta token, pero sí lo pide. Header faltaba solo en esa llamada puntual.</p>
+      </li>
+      <li>
+        <h4>Overlay de texto cortado en video portrait</h4>
+        <p>Wrap calibrado por cantidad de caracteres fija, contra un video landscape de referencia — en 9:16 (el default real de la app) las líneas eran más anchas que el frame. Se corrigió midiendo el ancho real del video y el texto por píxel con Pillow.</p>
+      </li>
+      <li>
+        <h4>Altura de banda mal calibrada dos veces</h4>
+        <p>Ni un factor a ojo ni <code>font.getmetrics()</code> de Pillow predijeron la altura real que renderiza ffmpeg/freetype para una fuente script. Se resolvió con un multiplicador empírico generoso, calibrado contra un caso real — mejor una banda de más que texto que se sale.</p>
+      </li>
+      <li>
+        <h4><code>.env</code> con <code>override=True</code> pisando variables pasadas a mano</h4>
+        <p>El backend carga <code>../../.env</code> (raíz del proyecto) con <code>override=True</code> — cualquier key ya seteada por línea de comandos se pierde si el archivo tiene esa misma clave vacía o vieja.</p>
+      </li>
+      <li>
+        <h4>Sockets fantasma de Windows</h4>
+        <p>Mismo fenómeno visto antes con Hive: <code>netstat</code> reporta un PID como <code>LISTENING</code> que <code>taskkill</code> dice que no existe. Solución: matar por nombre de imagen (<code>tasklist /FI "IMAGENAME eq ..."</code>), no confiar en el PID de <code>netstat</code>.</p>
+      </li>
+      <li>
+        <h4>Trabajo real completado aunque Hive reporte error</h4>
+        <p>Cuando un turno de Hive falla por timeout o agotamiento de iteraciones con una tool async de por medio, el efecto secundario real (una llamada a una API externa que cuesta dinero) puede haber tenido éxito igual. Vale la pena verificar del lado del proveedor antes de asumir que no pasó nada.</p>
+      </li>
+      <li>
+        <h4><code>hive update</code> a v1.0.4 desvincula los 12 agentes de su modelo</h4>
+        <p>El reseed de catálogo hace DELETE + INSERT sobre la tabla de modelos; aunque el ID final es idéntico, el DELETE dispara <code>ON DELETE</code> y desvincula <code>modelId</code> en cada agente antes de reinsertar. Los 12 agentes quedaron en <code>modelId: null</code> tras la actualización — visible en el propio log del gateway ("Unlinked 12 agent(s) from model(s) no longer in the catalog"). Reportado a John Paez, ver documento aparte.</p>
+      </li>
+      <li>
+        <h4>Fan-out de 12 delegaciones paralelas por acción de UI</h4>
+        <p>Cada evento del panel (clic, blur, selección) re-delegaba una reconstrucción completa del A2UI al agente constructor, sin verificar si ya había una en curso. Doce instancias de <code>Constructor A2UI</code> arrancaron en el mismo segundo compitiendo por la misma superficie — ~US$3 en 11 minutos de prueba liviana. Mitigado del lado nuestro (ver Hacks), pero el comportamiento de fondo del coordinador sigue siendo el mismo.</p>
+      </li>
+      <li>
+        <h4>Path anidado en <code>a2ui_update_data_model</code> corrompe el caché de replay</h4>
+        <p><code>canvas-manager.ts:130</code>: <code>path.replace(/^\//, "").split("/")[0]</code> toma solo el primer segmento del JSON Pointer y pisa esa clave completa con el valor — <code>/moodboard/images</code> termina guardando <code>moodboard</code> como array plano en vez de <code>{images:[...]}</code>. El mensaje en vivo al cliente conectado sale correcto; solo el caché usado para repetir el estado a una reconexión queda corrompido.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Panel interactivo (A2UI) — moodboard y video</h2>
+    <p>
+      Dos cards en <code>sentientum-content-panel</code>, construidas por el agente
+      <code>a2ui_builder</code> (Claude Sonnet 5) sobre el catálogo A2UI v0.9 de Hive.
+      La regla de diseño que las hace viables: <strong>los campos de estado nunca llevan
+      <code>action</code></strong>, solo los tres botones que de verdad disparan trabajo real.
+    </p>
+    <figure>
+      <div class="diagram-wrap">
+        <svg viewBox="0 0 980 460" role="img" aria-label="Diagrama: el panel A2UI separa los campos de estado puro, que solo actualizan el data model del lado del cliente sin costo, de los tres botones de acción, que sí delegan a un agente y terminan pegándole a nuestro backend. La subida de imagen de referencia ocurre por fuera de Hive, en una página propia, porque un LLM no puede reproducir el base64 de una imagen que solo ve como visión.">
+          <defs>
+            <marker id="arrow2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" fill="currentColor" />
+            </marker>
+            <marker id="arrowAccent2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" fill="var(--accent)" />
+            </marker>
+          </defs>
+
+          <text x="30" y="26" font-size="11" letter-spacing="1" fill="currentColor" opacity="0.55" font-family="var(--mono)">PANEL INTERACTIVO — sentientum-content-panel (Hive UI)</text>
+
+          <!-- state fields lane -->
+          <rect x="30" y="40" width="430" height="130" rx="8" fill="none" stroke="currentColor" stroke-opacity="0.35"/>
+          <text x="245" y="60" font-size="10.5" text-anchor="middle" fill="currentColor" opacity="0.6" font-family="var(--mono)">CAMPOS DE ESTADO — sin "action"</text>
+          <rect x="50" y="72" width="180" height="30" rx="5" fill="var(--surface)" stroke="currentColor" stroke-opacity="0.4"/>
+          <text x="140" y="91" font-size="10" text-anchor="middle" fill="var(--ink)" font-family="var(--mono)">prompt / headline</text>
+          <rect x="250" y="72" width="190" height="30" rx="5" fill="var(--surface)" stroke="currentColor" stroke-opacity="0.4"/>
+          <text x="345" y="91" font-size="10" text-anchor="middle" fill="var(--ink)" font-family="var(--mono)">selector proveedor</text>
+          <text x="245" y="130" font-size="10.5" text-anchor="middle" fill="var(--ok)">value:{path:"/..."} — two-way binding, 100% cliente</text>
+          <text x="245" y="150" font-size="10" text-anchor="middle" fill="currentColor" opacity="0.6">0 turnos de agente · 0 costo</text>
+
+          <!-- action buttons lane -->
+          <rect x="500" y="40" width="450" height="130" rx="8" fill="var(--accent-soft)" stroke="var(--accent)" stroke-opacity="0.4"/>
+          <text x="725" y="60" font-size="10.5" text-anchor="middle" fill="var(--accent)" font-family="var(--mono)" font-weight="700">BOTONES — únicos con "action"</text>
+          <rect x="518" y="72" width="130" height="30" rx="5" fill="var(--surface)" stroke="var(--accent)"/>
+          <text x="583" y="91" font-size="9.5" text-anchor="middle" fill="var(--ink)" font-family="var(--mono)">Subir referencia</text>
+          <rect x="655" y="72" width="130" height="30" rx="5" fill="var(--surface)" stroke="var(--accent)"/>
+          <text x="720" y="91" font-size="9.5" text-anchor="middle" fill="var(--ink)" font-family="var(--mono)">Generar imagen</text>
+          <rect x="792" y="72" width="140" height="30" rx="5" fill="var(--surface)" stroke="var(--accent)"/>
+          <text x="862" y="91" font-size="9.5" text-anchor="middle" fill="var(--ink)" font-family="var(--mono)">Generar video</text>
+          <text x="725" y="130" font-size="10.5" text-anchor="middle" fill="var(--accent)">sendDataModel:true → context trae el form completo</text>
+          <text x="725" y="150" font-size="10" text-anchor="middle" fill="currentColor" opacity="0.6">1 evento por clic, nunca por tecla</text>
+
+          <line x1="725" y1="170" x2="725" y2="200" stroke="var(--accent)" marker-end="url(#arrowAccent2)"/>
+
+          <rect x="500" y="202" width="450" height="42" rx="7" fill="var(--surface)" stroke="var(--accent)" stroke-width="1.5"/>
+          <text x="725" y="228" font-size="11" text-anchor="middle" fill="var(--ink)" font-family="var(--mono)">Coordinador (Sentientum) → task_delegate</text>
+
+          <line x1="725" y1="244" x2="725" y2="270" stroke="var(--accent)" marker-end="url(#arrowAccent2)"/>
+
+          <rect x="520" y="272" width="190" height="40" rx="6" fill="var(--surface)" stroke="currentColor" stroke-opacity="0.5"/>
+          <text x="615" y="296" font-size="9.5" text-anchor="middle" fill="var(--ink)" font-family="var(--mono)">nano_banana_specialist</text>
+          <rect x="740" y="272" width="190" height="40" rx="6" fill="var(--surface)" stroke="currentColor" stroke-opacity="0.5"/>
+          <text x="835" y="296" font-size="9.5" text-anchor="middle" fill="var(--ink)" font-family="var(--mono)">api_operator</text>
+
+          <line x1="835" y1="312" x2="835" y2="340" stroke="currentColor" opacity="0.6" marker-end="url(#arrow2)"/>
+          <text x="850" y="332" font-size="9.5" fill="currentColor" opacity="0.65">POST</text>
+          <rect x="650" y="342" width="280" height="40" rx="6" fill="var(--surface)" stroke="currentColor" stroke-opacity="0.5"/>
+          <text x="790" y="366" font-size="10" text-anchor="middle" fill="var(--ink)" font-family="var(--mono)">/api/video/generate ?saveToFile=true</text>
+
+          <!-- upload bypass lane -->
+          <rect x="30" y="202" width="430" height="150" rx="8" fill="none" stroke="var(--paused)" stroke-opacity="0.5" stroke-dasharray="4,3"/>
+          <text x="245" y="222" font-size="10.5" text-anchor="middle" fill="var(--paused)" font-family="var(--mono)" font-weight="700">HACK — subida de imagen POR FUERA de Hive</text>
+          <text x="50" y="242" font-size="9.5" fill="currentColor" opacity="0.7">Un LLM no puede reproducir el base64 de una</text>
+          <text x="50" y="256" font-size="9.5" fill="currentColor" opacity="0.7">imagen que solo "ve" como visión — no hay bytes</text>
+          <text x="50" y="270" font-size="9.5" fill="currentColor" opacity="0.7">que copiar, ni adjuntándola en el Web Chat.</text>
+          <rect x="50" y="282" width="170" height="34" rx="5" fill="var(--surface)" stroke="var(--paused)"/>
+          <text x="135" y="303" font-size="9.5" text-anchor="middle" fill="var(--ink)" font-family="var(--mono)">/moodboard/upload-form</text>
+          <line x1="220" y1="299" x2="260" y2="299" stroke="var(--paused)" marker-end="url(#arrow2)"/>
+          <rect x="262" y="282" width="180" height="34" rx="5" fill="var(--surface)" stroke="var(--paused)"/>
+          <text x="352" y="303" font-size="9" text-anchor="middle" fill="var(--ink)" font-family="var(--mono)">POST /api/moodboard/upload</text>
+          <text x="245" y="336" font-size="9.5" text-anchor="middle" fill="var(--ok)">devuelve url (thumbnail) + path (nano-banana)</text>
+
+          <line x1="620" y1="382" x2="835" y2="382" stroke="currentColor" opacity="0.3"/>
+          <line x1="835" y1="382" x2="835" y2="402" stroke="currentColor" opacity="0.5" marker-end="url(#arrow2)"/>
+          <rect x="700" y="404" width="270" height="34" rx="6" fill="none" stroke="currentColor" stroke-opacity="0.4"/>
+          <text x="835" y="426" font-size="10" text-anchor="middle" fill="currentColor" font-family="var(--mono)">video/mp4 real en disco, verificado</text>
+        </svg>
+        <figcaption>
+          El costo y la estabilidad del panel dependen enteramente de esta separación: campos de
+          estado nunca disparan un turno de agente, solo los botones lo hacen — y cuando lo hacen,
+          <code>sendDataModel:true</code> les da todo el formulario en un único evento. La subida de
+          imagen vive fuera de Hive por completo porque no hay forma de que un LLM relaye los bytes
+          de algo que solo percibe visualmente.
+        </figcaption>
+      </div>
+    </figure>
+  </section>
+
+  <section>
+    <h2>Hacks y workarounds</h2>
+    <div class="cards">
+      <div class="card">
+        <h4>saveToFile en /api/video/generate</h4>
+        <p>El endpoint devolvía bytes crudos de mp4 — inmanejable para un tool-caller LLM. El flag opcional cambia la respuesta a JSON {path, filename}, sin tocar el comportamiento default que ya usa Veo Cameos en producción.</p>
+      </div>
+      <div class="card">
+        <h4>Formulario de subida fuera de Hive</h4>
+        <p>A2UI v0.9 no tiene componente de subida de archivos, y un LLM no puede reproducir el base64 de algo que solo "ve" como visión. Página propia en <code>/api/moodboard/upload-form</code>, sube directo a nuestro backend, le pasa al coordinador solo la URL como texto.</p>
+      </div>
+      <div class="card">
+        <h4>Nunca <code>path</code> anidado en <code>a2ui_update_data_model</code></h4>
+        <p>Bug confirmado en <code>canvas-manager.ts:130</code> de Hive: un path como <code>/moodboard/images</code> corrompe el caché de replay (toma solo el primer segmento y pisa la clave entera). Workaround: reemplazo completo del modelo, nunca parcial.</p>
+      </div>
+      <div class="card">
+        <h4>Sin <code>action</code> en campos de estado</h4>
+        <p>Todo componente con <code>action</code> re-delegaba la reconstrucción completa del panel — 12 delegaciones paralelas en <1s, ~US$3 en 11 minutos, en una prueba real. Los campos de texto/selector usan solo <code>value:{path}</code>, dejando <code>action</code> únicamente en los tres botones reales.</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Pendientes</h2>
+    <ul class="open-items">
+      <li><span class="tag open">Abierto</span> Facturación pay-as-you-go de Google Cloud para no depender solo del fallback cuando se agote la cuota de Veo — decidido posponer por riesgo de calidad menor en OpenRouter para el caso de "clonación"/cameo.</li>
+      <li><span class="tag open">Abierto</span> Línea de edición: encadenar varios "Cameos" en un solo contenido corto vertical (formato Reels/TikTok/Shorts) — mencionado como visión, no arrancado.</li>
+      <li><span class="tag paused">En pausa</span> MCP <code>openrouter-video</code> nativo en Hive — funciona pero no de punta a punta sin intervención manual; no reemplaza al bypass directo como camino de producción.</li>
+      <li><span class="tag open">Abierto</span> Confirmar si Gemini Omni (anunciado en Google I/O mayo 2026) ya tiene acceso vía API — podría ser una cuarta vía a futuro.</li>
+      <li><span class="tag open">Abierto</span> Curaduría del moodboard: por decisión explícita, ninguna imagen generada se agrega sola a <code>moodboard.images</code> — el usuario promueve a mano. Regla guardada en memoria del coordinador, no en código.</li>
+      <li><span class="tag open">Abierto</span> Reporte de los tres bugs de Hive de esta sesión enviado a John Paez — pendiente de respuesta/fix upstream.</li>
+    </ul>
+  </section>
+
+  <footer>sentientum · hive-content-draft-pilot · video generation + panel A2UI — 2026-08-16</footer>
+</main>

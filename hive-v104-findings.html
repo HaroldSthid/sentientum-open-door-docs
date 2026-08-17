@@ -1,0 +1,283 @@
+<title>Hive v1.0.4 Findings</title>
+<style>
+  :root {
+    --bg: #f7f7f5;
+    --surface: #ffffff;
+    --surface-2: #eeede8;
+    --ink: #16181c;
+    --muted: #5b6068;
+    --faint: #90959c;
+    --border: #dcdad3;
+    --mono: ui-monospace, "SF Mono", "Cascadia Code", Consolas, "Roboto Mono", monospace;
+    --sans: -apple-system, "Segoe UI", "Inter", system-ui, sans-serif;
+
+    --sev-high: #a8341f;
+    --sev-high-soft: #f3e2dd;
+    --sev-med: #8a6d1f;
+    --sev-med-soft: #f1e9d6;
+    --sev-info: #2f6f4e;
+    --sev-info-soft: #e2eee6;
+    --accent: #2c5ea8;
+  }
+  :root:not([data-theme="light"]) {
+    @media (prefers-color-scheme: dark) {
+      --bg: #121316;
+      --surface: #191b1f;
+      --surface-2: #202226;
+      --ink: #eceef1;
+      --muted: #a2a7ae;
+      --faint: #6d7177;
+      --border: #2c2f34;
+      --sev-high: #e0714f;
+      --sev-high-soft: #3a2620;
+      --sev-med: #d8b45c;
+      --sev-med-soft: #332a17;
+      --sev-info: #6fbd91;
+      --sev-info-soft: #1c2c22;
+      --accent: #6f9fe0;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #121316;
+    --surface: #191b1f;
+    --surface-2: #202226;
+    --ink: #eceef1;
+    --muted: #a2a7ae;
+    --faint: #6d7177;
+    --border: #2c2f34;
+    --sev-high: #e0714f;
+    --sev-high-soft: #3a2620;
+    --sev-med: #d8b45c;
+    --sev-med-soft: #332a17;
+    --sev-info: #6fbd91;
+    --sev-info-soft: #1c2c22;
+    --accent: #6f9fe0;
+  }
+
+  * { box-sizing: border-box; }
+  body { background: var(--bg); color: var(--ink); font-family: var(--sans); line-height: 1.6; margin: 0; }
+  main { max-width: 800px; margin: 0 auto; padding: 56px 28px 100px; }
+
+  header.page { margin-bottom: 44px; padding-bottom: 28px; border-bottom: 1px solid var(--border); }
+  .eyebrow { font-family: var(--mono); font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+  h1 { font-size: 30px; margin: 10px 0 14px; text-wrap: balance; letter-spacing: -0.01em; }
+  .meta { display: flex; gap: 20px; flex-wrap: wrap; font-size: 13px; color: var(--muted); font-family: var(--mono); }
+  .meta strong { color: var(--ink); font-weight: 600; }
+  .summary { margin-top: 18px; font-size: 15px; color: var(--muted); max-width: 640px; }
+
+  .toc { display: flex; flex-direction: column; gap: 8px; margin: 28px 0 0; padding: 0; list-style: none; }
+  .toc a { display: flex; align-items: center; gap: 10px; font-size: 13.5px; color: var(--ink); text-decoration: none; padding: 8px 12px; border-radius: 6px; background: var(--surface); border: 1px solid var(--border); }
+  .toc a:hover { border-color: var(--accent); }
+
+  section.finding { margin-top: 52px; }
+  .finding-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 6px; }
+  .finding-head h2 { font-size: 19px; margin: 0; letter-spacing: -0.005em; }
+  .finding-id { font-family: var(--mono); font-size: 11.5px; color: var(--faint); margin-bottom: 4px; }
+
+  .sev { display: inline-flex; align-items: center; gap: 5px; font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; padding: 4px 10px; border-radius: 999px; white-space: nowrap; flex-shrink: 0; }
+  .sev.high { background: var(--sev-high-soft); color: var(--sev-high); }
+  .sev.med { background: var(--sev-med-soft); color: var(--sev-med); }
+  .sev.info { background: var(--sev-info-soft); color: var(--sev-info); }
+
+  h3.label { font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--faint); margin: 24px 0 10px; }
+  p { margin: 0 0 12px; font-size: 14.5px; }
+
+  pre { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; overflow-x: auto; font-family: var(--mono); font-size: 12px; line-height: 1.55; margin: 0; }
+  pre.evidence { color: var(--muted); }
+  pre.evidence .hl { color: var(--sev-high); font-weight: 600; }
+  code.inline { font-family: var(--mono); font-size: 0.88em; background: var(--surface-2); padding: 1px 6px; border-radius: 4px; }
+
+  .box { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; margin-top: 12px; }
+  .box.fix { border-left: 3px solid var(--sev-info); }
+  .box.fix h4 { margin: 0 0 6px; font-size: 13.5px; color: var(--sev-info); }
+  .box.repro h4 { margin: 0 0 6px; font-size: 13.5px; color: var(--muted); font-family: var(--mono); text-transform: uppercase; letter-spacing: 0.04em; }
+  .box.repro ol { margin: 0; padding-left: 18px; font-size: 13.5px; }
+  .box.repro li { margin-bottom: 6px; }
+
+  .retraction { margin-top: 52px; padding: 20px 22px; background: var(--sev-info-soft); border-radius: 10px; }
+  .retraction .eyebrow2 { font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--sev-info); font-weight: 700; }
+  .retraction p { color: var(--ink); font-size: 14px; margin: 8px 0 0; }
+
+  footer { margin-top: 64px; padding-top: 20px; border-top: 1px solid var(--border); font-family: var(--mono); font-size: 11.5px; color: var(--faint); }
+
+  @media (max-width: 600px) {
+    main { padding: 36px 18px 72px; }
+    h1 { font-size: 24px; }
+    .finding-head { flex-direction: column; }
+  }
+</style>
+
+<main>
+  <header class="page">
+    <div class="eyebrow">Sentientum → Hive · para John Paez</div>
+    <h1>Hallazgos construyendo sobre Hive v1.0.4</h1>
+    <div class="meta">
+      <span><strong>Fecha</strong> 16/08/2026</span>
+      <span><strong>Versión</strong> v1.0.4 (64f3ed1)</span>
+      <span><strong>Contexto</strong> panel A2UI con Claude Sonnet 5</span>
+    </div>
+    <p class="summary">
+      Tres hallazgos concretos, cada uno con evidencia exacta (línea de código o log de servidor),
+      encontrados construyendo dos cards interactivas (moodboard + generación de video) sobre el
+      panel A2UI recién actualizado. Cierra con una retractación: un cuarto reporte informal que
+      les había mencionado antes en esta misma sesión resultó ser una falsa alarma, y quiero dejarlo
+      corregido con la misma evidencia con la que lo planteé.
+    </p>
+    <ul class="toc">
+      <li><a href="#f1">01 · Reseed de catálogo desvincula los 12 agentes de su modelo</a></li>
+      <li><a href="#f2">02 · Fan-out de hasta 12 delegaciones paralelas por acción de UI</a></li>
+      <li><a href="#f3">03 · Path anidado en a2ui_update_data_model corrompe el caché de replay</a></li>
+      <li><a href="#retraction">Retractación · la "confabulación" del reporte anterior no era tal</a></li>
+    </ul>
+  </header>
+
+  <section class="finding" id="f1">
+    <div class="finding-id">HALLAZGO 01</div>
+    <div class="finding-head">
+      <h2>hive update a v1.0.4 desvincula los 12 agentes de su modelo</h2>
+      <span class="sev high">Alto</span>
+    </div>
+    <p>
+      Tras <code class="inline">git pull</code> + <code class="inline">bun install</code> + <code class="inline">bun run build</code>
+      a v1.0.4 y reiniciar el gateway, los 12 agentes (coordinador + specialists + catálogo) que
+      antes corrían en <code class="inline">openrouter/anthropic/claude-sonnet-5</code> aparecieron
+      con <code class="inline">modelId: null</code>.
+    </p>
+
+    <h3 class="label">Evidencia — log de arranque del gateway</h3>
+    <pre class="evidence">[seed] 🔄 Re-seeding models (wipe &amp; recreate)...
+[seed] 🗑️  106 modelo(s) de catálogo borrados y recreados desde SEED_DATA
+<span class="hl">[seed] 🔗 Unlinked 12 agent(s) from model(s) no longer in the catalog</span>
+[seed] ✅ 106 models procesados</pre>
+
+    <div class="box repro">
+      <h4>Mecanismo observado</h4>
+      <ol>
+        <li>El reseed hace <code class="inline">DELETE</code> + <code class="inline">INSERT</code> sobre la tabla de modelos del catálogo.</li>
+        <li>El ID final (<code class="inline">openrouter/anthropic/claude-sonnet-5</code>) es idéntico al de antes — no cambió el string.</li>
+        <li>Aun así, el <code class="inline">DELETE</code> dispara la desvinculación de <code class="inline">modelId</code> en cada agente que apuntaba a esa fila, antes de que el <code class="inline">INSERT</code> la reponga.</li>
+        <li>Resultado: los 12 agentes quedan con <code class="inline">modelId: null</code> después de cualquier <code class="inline">hive update</code> que reseedee el catálogo — sin ningún cambio real de modelo de por medio.</li>
+      </ol>
+    </div>
+
+    <div class="box fix">
+      <h4>Workaround aplicado</h4>
+      <p style="margin:0">
+        <code class="inline">PATCH /api/agents/&lt;id&gt;</code> a los 12 agentes reasignando <code class="inline">modelId</code>
+        después de cada actualización. Funciona, pero es manual y hay que acordarse de hacerlo cada vez
+        que se corre <code class="inline">hive update</code>.
+      </p>
+    </div>
+  </section>
+
+  <section class="finding" id="f2">
+    <div class="finding-id">HALLAZGO 02</div>
+    <div class="finding-head">
+      <h2>Fan-out de hasta 12 delegaciones paralelas por acción de UI</h2>
+      <span class="sev high">Alto</span>
+    </div>
+    <p>
+      Con una superficie A2UI donde cada componente interactivo (campo de texto, selector) llevaba
+      <code class="inline">action</code>, cada evento real del usuario (tipeo, clic, selección)
+      re-delegaba una reconstrucción <em>completa</em> del panel al agente constructor — sin
+      verificar si ya había una reconstrucción idéntica en curso.
+    </p>
+
+    <h3 class="label">Evidencia — 12 arranques de Constructor A2UI en el mismo segundo</h3>
+    <pre class="evidence">01:10:09.621  Starting: agent=Constructor A2UI thread=task-...-022-a2ui_builder
+01:10:09.712  Starting: agent=Constructor A2UI thread=task-...-027-a2ui_builder
+01:10:09.789  Starting: agent=Constructor A2UI thread=task-...-025-a2ui_builder
+01:10:09.901  Starting: agent=Constructor A2UI thread=task-...-028-a2ui_builder
+<span class="hl">  ⋮ 8 arranques más, todos entre 01:10:09.621 y 01:10:10.504 ⋮</span></pre>
+
+    <p>
+      Cada instancia reconstruía la misma <code class="inline">surfaceId</code> en paralelo, pisándose
+      el árbol de componentes entre sí — el conteo de componentes reportado saltó erráticamente
+      (19 → 18 → 21 → 19 → 18 → 20 → 0) a lo largo de esa ráfaga. Del lado del usuario esto se ve
+      como el panel apareciendo y desapareciendo.
+    </p>
+
+    <h3 class="label">Costo real de la prueba</h3>
+    <pre class="evidence">~11 minutos de interacción liviana con el panel
+Suma de USAGE RECORDED (OpenRouter / Claude Sonnet 5): <span class="hl">≈ US$ 2.96</span></pre>
+
+    <div class="box fix">
+      <h4>Workaround aplicado</h4>
+      <p style="margin:0">
+        Rediseñamos el panel para que <code class="inline">action</code> viva únicamente en los
+        botones de submit reales; los campos de estado (texto, selector) usan solo
+        <code class="inline">value:{path:"/..."}</code> de two-way binding, sin acción — cero turnos
+        de agente mientras se edita. Confirmado con una ventana de observación de 150s sin un solo
+        evento. Sugerencia: que el coordinador (o el runtime) deduplique/debounce delegaciones
+        idénticas concurrentes sobre la misma superficie, en vez de dejar que cada evento dispare
+        una reconstrucción independiente.
+      </p>
+    </div>
+  </section>
+
+  <section class="finding" id="f3">
+    <div class="finding-id">HALLAZGO 03</div>
+    <div class="finding-head">
+      <h2>Path anidado en a2ui_update_data_model corrompe el caché de replay</h2>
+      <span class="sev med">Medio</span>
+    </div>
+    <p>
+      <code class="inline">a2ui_update_data_model</code> con un JSON Pointer anidado (ej.
+      <code class="inline">/moodboard/images</code>) no actualiza esa ruta anidada en el caché que
+      Hive usa para repetir el estado a un cliente que se reconecta — solo toma el primer segmento
+      del path y pisa esa clave completa con el valor.
+    </p>
+
+    <h3 class="label">Ubicación exacta</h3>
+    <pre class="evidence">packages/core/src/canvas/canvas-manager.ts:130
+
+} else {
+  cached.dataModel = cached.dataModel ?? {};
+  // Store the full model snapshot when possible; partial paths accumulate
+  <span class="hl">const key = path.replace(/^\//, "").split("/")[0];</span>
+  <span class="hl">if (key) cached.dataModel[key] = value;</span>
+}</pre>
+
+    <p>
+      Con <code class="inline">path: "/moodboard/images"</code> y
+      <code class="inline">value: [{"url": "..."}]</code>, el comentario del propio código
+      ("Store the full model snapshot when possible") no se cumple: <code class="inline">key</code>
+      resuelve a <code class="inline">"moodboard"</code> (solo el primer segmento), y esa clave se
+      pisa directo con el array — el resultado es <code class="inline">{"moodboard": [...]}</code>
+      en vez de <code class="inline">{"moodboard": {"images": [...]}}</code>.
+    </p>
+
+    <div class="box repro">
+      <h4>Impacto</h4>
+      <ol>
+        <li>El mensaje que se reenvía en vivo al cliente ya conectado sí lleva el <code class="inline">path</code> y <code class="inline">value</code> correctos — la corrupción es solo del caché de replay.</li>
+        <li>Cualquier reconexión o recarga del panel después de esa llamada recibe el estado corrompido, aunque el cliente que estaba conectado en el momento nunca lo vio.</li>
+        <li>En nuestro caso, un binding de componente como <code class="inline">List</code> con <code class="inline">children:{path:"/moodboard/images"}</code> deja de encontrar datos — la miniatura no renderiza tras un reload, aunque la subida haya sido exitosa.</li>
+      </ol>
+    </div>
+
+    <div class="box fix">
+      <h4>Workaround aplicado</h4>
+      <p style="margin:0">
+        Nunca usar paths anidados en <code class="inline">a2ui_update_data_model</code> — siempre
+        reemplazo completo del modelo (<code class="inline">path</code> omitido), que sí toma la
+        rama correcta (<code class="inline">cached.dataModel = value</code>, línea 126).
+      </p>
+    </div>
+  </section>
+
+  <div class="retraction" id="retraction">
+    <div class="eyebrow2">Retractación</div>
+    <p>
+      Antes en esta misma sesión les habíamos señalado un caso que parecía confabulación: el
+      coordinador reportó clics, tipeo y cambio de selector de proveedor que el usuario no recordaba
+      haber hecho en ese momento. Verificamos contra el log crudo del servidor (no contra lo que dice
+      el LLM) y los eventos <code class="inline">a2ui:action</code> eran reales, con timestamp propio
+      del servidor, minutos antes de que el usuario tomara las capturas que generaron la duda. No era
+      confabulación — era una discrepancia de timing entre cuándo se interactuó y cuándo se revisó.
+      Corregido acá con la misma vara de evidencia con la que lo planteamos.
+    </p>
+  </div>
+
+  <footer>sentientum · hive-content-draft-pilot · para John Paez, CEO Hive — 16/08/2026</footer>
+</main>

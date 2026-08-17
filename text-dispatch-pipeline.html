@@ -1,0 +1,165 @@
+<title>Text Dispatch Pipeline</title>
+<style>
+  :root {
+    --bg: #f4f3f0; --surface: #ffffff; --surface-2: #eceae4; --ink: #171512;
+    --muted: #6b675f; --faint: #9d998e; --border: #ddd9d0;
+    --accent: #a8341f; --accent-soft: #f3e2dd;
+    --ok: #2f6f4e; --ok-soft: #e2eee6;
+    --paused: #8a6d1f; --paused-soft: #f1e9d6;
+    --mono: ui-monospace, "SF Mono", "Cascadia Code", Consolas, "Roboto Mono", monospace;
+    --sans: -apple-system, "Segoe UI", "Inter", system-ui, sans-serif;
+  }
+  :root:not([data-theme="light"]) {
+    @media (prefers-color-scheme: dark) {
+      --bg: #131210; --surface: #1b1917; --surface-2: #221f1c; --ink: #eeece6;
+      --muted: #a39d90; --faint: #6f6a60; --border: #322e28;
+      --accent: #e0714f; --accent-soft: #3a2620;
+      --ok: #6fbd91; --ok-soft: #1c2c22;
+      --paused: #d8b45c; --paused-soft: #332a17;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #131210; --surface: #1b1917; --surface-2: #221f1c; --ink: #eeece6;
+    --muted: #a39d90; --faint: #6f6a60; --border: #322e28;
+    --accent: #e0714f; --accent-soft: #3a2620;
+    --ok: #6fbd91; --ok-soft: #1c2c22;
+    --paused: #d8b45c; --paused-soft: #332a17;
+  }
+  * { box-sizing: border-box; }
+  body { background: var(--bg); color: var(--ink); font-family: var(--sans); line-height: 1.55; margin: 0; }
+  main { max-width: 1040px; margin: 0 auto; padding: 56px 28px 96px; }
+  header.page { margin-bottom: 40px; }
+  .eyebrow { font-family: var(--mono); font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+  h1 { font-size: 34px; letter-spacing: -0.01em; margin: 10px 0 12px; text-wrap: balance; }
+  .lede { font-size: 16px; color: var(--muted); max-width: 660px; }
+  section { margin-top: 56px; }
+  h2 { font-size: 13px; font-family: var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--faint); margin: 0 0 20px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+  h3.sub { font-size: 17px; margin: 28px 0 10px; }
+  p { margin: 0 0 12px; font-size: 14.5px; }
+  code { font-family: var(--mono); font-size: 0.9em; background: var(--surface-2); padding: 1px 6px; border-radius: 4px; }
+  pre { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; overflow-x: auto; font-family: var(--mono); font-size: 12px; line-height: 1.6; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--faint); font-weight: 600; padding: 0 14px 10px; border-bottom: 1px solid var(--border); }
+  td { padding: 12px 14px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  tr:last-child td { border-bottom: none; }
+  td.role { color: var(--muted); font-size: 13.5px; }
+
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; }
+  .card h4 { margin: 0 0 6px; font-size: 14.5px; }
+  .card p { font-size: 13px; color: var(--muted); margin: 0; }
+
+  ol.log { list-style: none; margin: 0; padding: 0; counter-reset: item; }
+  ol.log li { padding: 16px 0 16px 44px; border-bottom: 1px solid var(--border); position: relative; counter-increment: item; }
+  ol.log li:last-child { border-bottom: none; }
+  ol.log li::before { content: counter(item); position: absolute; left: 0; top: 16px; width: 26px; height: 26px; border-radius: 50%; background: var(--surface-2); color: var(--faint); font-family: var(--mono); font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  ol.log h4 { margin: 0 0 6px; font-size: 15px; }
+  ol.log p { font-size: 13.5px; color: var(--muted); margin: 0; }
+
+  .pill { display: inline-block; font-family: var(--mono); font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+  .pill.ok { background: var(--ok-soft); color: var(--ok); }
+  .pill.paused { background: var(--paused-soft); color: var(--paused); }
+
+  .roadmap-item { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; margin-bottom: 12px; }
+  .roadmap-item.match { border-left: 3px solid var(--ok); }
+  .roadmap-item h4 { margin: 0 0 6px; font-size: 14.5px; display: flex; align-items: center; gap: 8px; }
+  .roadmap-item p { font-size: 13.5px; color: var(--muted); margin: 0; }
+
+  footer { margin-top: 64px; padding-top: 20px; border-top: 1px solid var(--border); font-family: var(--mono); font-size: 11.5px; color: var(--faint); }
+  @media (max-width: 640px) { main { padding: 36px 18px 64px; } h1 { font-size: 27px; } }
+</style>
+
+<main>
+  <header class="page">
+    <div class="eyebrow">sentientum · hive-content-draft-pilot</div>
+    <h1>Pipeline de texto y reportes</h1>
+    <p class="lede">
+      La primera integración con Hive, previa al video: un reporte de Sentientum se
+      convierte en tres piezas de texto (asunto, cuerpo, CTA), se despachan a través
+      de Hive, y salen por email — con las mismas decisiones de arquitectura (bypass
+      del coordinador, verificación de trabajo real) que después reaparecen en el
+      pipeline de video.
+    </p>
+  </header>
+
+  <section>
+    <h2>Flujo</h2>
+    <ol class="log">
+      <li>
+        <h4>Proyección del reporte</h4>
+        <p><code>hive_payload.py</code> aplana el reporte de Sentientum (citas, hallazgos, verdicts) en los campos de texto que Hive necesita — sin exponerle el grafo de conocimiento completo.</p>
+      </li>
+      <li>
+        <h4>Tres despachos secuenciales</h4>
+        <p><code>hive_client.py</code> hace 3 llamadas <code>POST /api/chat</code> — una por pieza (asunto, cuerpo, CTA) — directo a <code>agentId=office_document_agent</code>, nunca al coordinador. El motivo: el coordinador confabula resultados falsos de herramientas cuando <code>search_knowledge</code> no encuentra nada — el mismo patrón de confabulación investigado más tarde en el pipeline de video.</p>
+      </li>
+      <li>
+        <h4>Selección de cuerpo con prioridad a la cita</h4>
+        <p><code>_select_piece_body</code> prioriza el token <code>{{claim:id}}</code> sobre el nombre del campo para armar el cuerpo final — Hive no es consistente en qué campo usa para la respuesta, así que el heurístico busca la marca de cita, no una clave fija.</p>
+      </li>
+      <li>
+        <h4>Gate de citación</h4>
+        <p><code>hive_citation_gate.py</code> verifica que las citas referenciadas existan de verdad en el reporte antes de dejar pasar el texto a email.</p>
+      </li>
+      <li>
+        <h4>Envío y auditoría</h4>
+        <p><code>email_sender.py</code> despacha sin reintento por diseño — reintentar arriesga duplicados, dado que el pipeline es fail-fast (si el despacho 2 falla, el despacho 3 se aborta aunque el 1 ya haya quedado redactado del lado de Hive). <code>hive_audit.py</code> escribe <code>audit.jsonl</code>, la fuente de verdad real — el <code>TaskManager</code> es solo en memoria.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Boundary de seguridad</h2>
+    <p>
+      <code>HIVE_PILOT_ENABLED</code> se chequea <em>antes</em> que el bearer token — un pilot
+      apagado y un token inválido devuelven el mismo 503, indistinguibles desde afuera.
+      Requiere token de 32+ caracteres más 7 variables de entorno de email, fail-fast en
+      el arranque si falta alguna. CORS está atado únicamente a <code>r"/api/*"</code>
+      (ver <code>app/__init__.py</code>) — <code>/internal/hive</code> nunca recibe headers
+      CORS sin importar el origen. Esta es la misma regla, referenciada como
+      <strong>ADR 005</strong>, que más tarde justifica por qué el endpoint de video vive
+      bajo <code>/api/*</code> y no junto al resto de las rutas internas.
+    </p>
+  </section>
+
+  <section>
+    <h2>Lane de imagen (precursora del moodboard actual)</h2>
+    <p>
+      Antes de que existiera el moodboard del panel A2UI, ya había una carpeta
+      <code>moodboard/</code> de imágenes de referencia para <code>gemini_image_client</code>
+      (bypass directo a <code>generateContent</code>, modelo <code>gemini-2.5-flash-image</code>),
+      con <code>image_text_overlay</code> componiendo hooks/globos de texto editables sobre
+      la imagen generada — la misma regla de "la IA nunca escribe el texto en pantalla"
+      que reaparece en <code>video_text_overlay.py</code>. Se evaluó <code>nano_banana_specialist</code>
+      nativo de Hive (~10s de latencia) pero se descartó para producción por no soportar
+      control fino de imagen de referencia ni de texto — la misma tensión que llevó, en el
+      pipeline de video, a preferir el bypass directo sobre el camino nativo de Hive.
+    </p>
+  </section>
+
+  <section>
+    <h2>Roadmap propuesto — de un reporte anterior, no construido todavía</h2>
+    <p>
+      Cinco escenarios de extensión quedaron documentados como propuesta (no implementados).
+      Uno de ellos es, en los hechos, una primera versión de <strong>Deliberation Clips</strong>:
+    </p>
+    <div class="roadmap-item match">
+      <h4>Drafts anclados en trace <span class="pill ok">Coincide con Deliberation Clips</span></h4>
+      <p>Usar <code>SimulationTraceDB.lookup_trace_event</code> para redactar contenido a partir de un evento real de la traza de simulación, en vez de un resumen genérico. Es exactamente el mecanismo que Deliberation Clips necesita para tomar una cita real de un agente y convertirla en prompt de video — falta construir el paso que la lleva a Hive/nuestro pipeline de video en vez de a texto de reporte.</p>
+    </div>
+    <div class="roadmap-item">
+      <h4>Feedback de verdicts del gate <span class="pill paused">Propuesto</span></h4>
+      <p>Un campo nuevo <code>Report.hive_dispatch</code> para que el resultado de la verificación de citas vuelva a Sentientum, en vez de terminar en el email sin dejar rastro del lado del reporte.</p>
+    </div>
+    <div class="roadmap-item">
+      <h4>Calibración de engagement <span class="pill paused">Propuesto</span></h4>
+      <p>Alimentar el <code>BehavioralModulator</code> con métricas reales de cómo reaccionó la audiencia al contenido despachado — necesita infraestructura que ninguno de los dos lados tiene todavía.</p>
+    </div>
+    <p style="margin-top:16px; font-size:13px; color:var(--muted);">
+      4 de los 5 escenarios propuestos solo requieren cambios del lado de Sentientum, no de Hive — vale la pena revisar si alguno avanzó desde que se escribió esta propuesta.
+    </p>
+  </section>
+
+  <footer>sentientum · hive-content-draft-pilot · text/report dispatch — compilado 2026-08-16</footer>
+</main>
